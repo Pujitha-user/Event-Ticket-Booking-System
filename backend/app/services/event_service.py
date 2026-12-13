@@ -1,0 +1,93 @@
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.clock import utcnow
+from app.core.exceptions import EventCodeAlreadyExistsError, EventNotFoundError
+from app.models.event import Event, EventCategory
+from app.repositories.event_repository import EventRepository
+from app.schemas.event import EventCreate, EventUpdate
+
+
+class EventService:
+    """Business logic for event creation, retrieval, updates, and deletion."""
+
+    def __init__(self, session: Session) -> None:
+        """Create an event service for the given session."""
+        self.session = session
+        self.event_repository = EventRepository(session)
+
+    def create(self, event_data: EventCreate) -> Event:
+        """Create and commit a uniquely coded event."""
+        normalized_code = event_data.code.strip().upper()
+        if self.event_repository.get_by_code(normalized_code) is not None:
+            raise EventCodeAlreadyExistsError("An event with this code already exists.")
+
+        event = Event(
+            code=normalized_code,
+            name=event_data.name,
+            venue=event_data.venue,
+            category=event_data.category.value,
+            event_datetime=event_data.event_datetime,
+            ticket_price=event_data.ticket_price,
+            seats_available=event_data.seats_available,
+        )
+        try:
+            self.event_repository.add(event)
+            self.session.commit()
+            self.session.refresh(event)
+        except IntegrityError as error:
+            self.session.rollback()
+            raise EventCodeAlreadyExistsError(
+                "An event with this code already exists."
+            ) from error
+        return event
+
+    def list_upcoming(self) -> list[Event]:
+        """Return upcoming events in chronological order."""
+        return self.event_repository.list_upcoming(utcnow())
+
+    def get(self, event_id: int) -> Event:
+        """Return an event or raise when it does not exist."""
+        event = self.event_repository.get_by_id(event_id)
+        if event is None:
+            raise EventNotFoundError("Event not found.")
+        return event
+
+    def update(self, event_id: int, event_data: EventUpdate) -> Event:
+        """Apply and commit supplied updates to an event."""
+        event = self.get(event_id)
+        changes = event_data.model_dump(exclude_unset=True)
+
+        if "code" in changes:
+            normalized_code = changes["code"].strip().upper()
+            existing_event = self.event_repository.get_by_code(normalized_code)
+            if existing_event is not None and existing_event.id != event.id:
+                raise EventCodeAlreadyExistsError(
+                    "An event with this code already exists."
+                )
+            changes["code"] = normalized_code
+
+        if "category" in changes:
+            category = changes["category"]
+            changes["category"] = (
+                category.value if isinstance(category, EventCategory) else category
+            )
+
+        for field, value in changes.items():
+            setattr(event, field, value)
+
+        try:
+            self.session.commit()
+            self.session.refresh(event)
+        except IntegrityError as error:
+            self.session.rollback()
+            raise EventCodeAlreadyExistsError(
+                "An event with this code already exists."
+            ) from error
+        return event
+
+    def delete(self, event_id: int) -> None:
+        """Delete an event and commit the transaction."""
+        event = self.get(event_id)
+        self.event_repository.delete(event)
+        self.session.commit()

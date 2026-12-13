@@ -9,6 +9,7 @@ from app.core.security import InvalidTokenError, decode_access_token
 from app.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.event_service import EventService
 
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -22,6 +23,11 @@ _BearerCredentials = Annotated[
 def get_auth_service(session: _DatabaseSession) -> AuthService:
     """Provide an authentication service for the request session."""
     return AuthService(session)
+
+
+def get_event_service(session: _DatabaseSession) -> EventService:
+    """Provide an event service for the request session."""
+    return EventService(session)
 
 
 def _unauthorized() -> HTTPException:
