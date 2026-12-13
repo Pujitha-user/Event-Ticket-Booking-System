@@ -1,10 +1,12 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import DateTime, String
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.clock import utcnow
 from app.models.base import Base
+from app.models.types import UTCDateTime
 
 
 class UserRole(str, Enum):
@@ -29,7 +31,7 @@ class User(Base):
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        UTCDateTime(),
+        default=utcnow,
         nullable=False,
     )
