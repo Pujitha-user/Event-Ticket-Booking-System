@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -9,6 +9,7 @@ from pydantic import (
     Field,
     field_serializer,
     field_validator,
+    model_validator,
 )
 
 from app.core.clock import utcnow
@@ -73,6 +74,35 @@ class EventUpdate(BaseModel):
         if value is not None and value <= utcnow():
             raise ValueError("Event datetime must be in the future")
         return value
+
+
+class EventSearchParams(BaseModel):
+    """Validated optional filters for searching upcoming events."""
+
+    name: str | None = None
+    venue: str | None = None
+    category: EventCategory | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    min_price: Decimal | None = Field(default=None, ge=0)
+    max_price: Decimal | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def validate_ranges(self) -> "EventSearchParams":
+        """Reject reversed date and price bounds."""
+        if (
+            self.date_from is not None
+            and self.date_to is not None
+            and self.date_from > self.date_to
+        ):
+            raise ValueError("date_from must be on or before date_to")
+        if (
+            self.min_price is not None
+            and self.max_price is not None
+            and self.min_price > self.max_price
+        ):
+            raise ValueError("min_price must be less than or equal to max_price")
+        return self
 
 
 class EventResponse(BaseModel):

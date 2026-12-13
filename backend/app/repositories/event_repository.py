@@ -1,9 +1,15 @@
-from datetime import datetime
+from datetime import datetime, time, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.event import Event
+from app.schemas.event import EventSearchParams
+
+
+def _escape_like(value: str) -> str:
+    """Escape SQL LIKE wildcard characters in a literal search term."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class EventRepository:
@@ -28,6 +34,44 @@ class EventRepository:
             .where(Event.event_datetime > now)
             .order_by(Event.event_datetime.asc())
         )
+        return list(self.session.scalars(statement))
+
+    def search_upcoming(
+        self,
+        now: datetime,
+        filters: EventSearchParams,
+    ) -> list[Event]:
+        """Return upcoming events matching all supplied filters."""
+        statement = select(Event).where(Event.event_datetime > now)
+        if filters.name is not None:
+            statement = statement.where(
+                Event.name.ilike(f"%{_escape_like(filters.name)}%", escape="\\")
+            )
+        if filters.venue is not None:
+            statement = statement.where(
+                Event.venue.ilike(f"%{_escape_like(filters.venue)}%", escape="\\")
+            )
+        if filters.category is not None:
+            statement = statement.where(Event.category == filters.category.value)
+        if filters.date_from is not None:
+            start = datetime.combine(
+                filters.date_from,
+                time.min,
+                tzinfo=timezone.utc,
+            )
+            statement = statement.where(Event.event_datetime >= start)
+        if filters.date_to is not None:
+            end = datetime.combine(
+                filters.date_to,
+                time.max,
+                tzinfo=timezone.utc,
+            )
+            statement = statement.where(Event.event_datetime <= end)
+        if filters.min_price is not None:
+            statement = statement.where(Event.ticket_price >= filters.min_price)
+        if filters.max_price is not None:
+            statement = statement.where(Event.ticket_price <= filters.max_price)
+        statement = statement.order_by(Event.event_datetime.asc(), Event.id.asc())
         return list(self.session.scalars(statement))
 
     def add(self, event: Event) -> Event:

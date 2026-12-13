@@ -1,10 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.core.dependencies import get_current_user, get_event_service, require_admin
 from app.core.exceptions import EventCodeAlreadyExistsError, EventNotFoundError
 from app.models.event import Event
 from app.models.user import User
-from app.schemas.event import EventCreate, EventResponse, EventUpdate
+from app.schemas.event import (
+    EventCreate,
+    EventResponse,
+    EventSearchParams,
+    EventUpdate,
+)
 from app.services.event_service import EventService
 
 
@@ -38,6 +45,16 @@ def list_events(
 ) -> list[Event]:
     """List upcoming events for an authenticated user."""
     return event_service.list_upcoming()
+
+
+@router.get("/search", response_model=list[EventResponse])
+def search_events(
+    filters: Annotated[EventSearchParams, Query()],
+    event_service: EventService = Depends(get_event_service),
+    user: User = Depends(get_current_user),
+) -> list[Event]:
+    """Search upcoming events for an authenticated user."""
+    return event_service.search(filters)
 
 
 @router.get("/{event_id}", response_model=EventResponse)

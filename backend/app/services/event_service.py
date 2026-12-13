@@ -5,7 +5,7 @@ from app.core.clock import utcnow
 from app.core.exceptions import EventCodeAlreadyExistsError, EventNotFoundError
 from app.models.event import Event, EventCategory
 from app.repositories.event_repository import EventRepository
-from app.schemas.event import EventCreate, EventUpdate
+from app.schemas.event import EventCreate, EventSearchParams, EventUpdate
 
 
 class EventService:
@@ -45,6 +45,10 @@ class EventService:
     def list_upcoming(self) -> list[Event]:
         """Return upcoming events in chronological order."""
         return self.event_repository.list_upcoming(utcnow())
+
+    def search(self, filters: EventSearchParams) -> list[Event]:
+        """Search upcoming events using the supplied filters."""
+        return self.event_repository.search_upcoming(utcnow(), filters)
 
     def get(self, event_id: int) -> Event:
         """Return an event or raise when it does not exist."""
