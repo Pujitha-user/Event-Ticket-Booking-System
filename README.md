@@ -6,6 +6,22 @@ TODO: Describe the event ticket booking system and its goals.
 ## Tech Stack
 TODO: Document the backend, frontend, database, and testing technologies.
 
+## Database migrations
+From the repository root, apply migrations with:
+
+```shell
+cd backend
+alembic upgrade head
+```
+
+After changing SQLAlchemy models, create a migration with:
+
+```shell
+alembic revision --autogenerate -m "describe the change"
+```
+
+Review the generated migration before applying it.
+
 ## Architecture
 TODO: Describe the application layers and how they interact.
 
