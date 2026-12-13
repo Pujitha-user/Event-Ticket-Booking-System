@@ -23,6 +23,11 @@ class EventRepository:
         """Return an event by primary key, if present."""
         return self.session.get(Event, event_id)
 
+    def get_for_update(self, event_id: int) -> Event | None:
+        """Return and lock an event row for the current transaction."""
+        statement = select(Event).where(Event.id == event_id).with_for_update()
+        return self.session.scalar(statement)
+
     def get_by_code(self, code: str) -> Event | None:
         """Return an event by normalized code, if present."""
         return self.session.scalar(select(Event).where(Event.code == code))

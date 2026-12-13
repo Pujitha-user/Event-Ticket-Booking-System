@@ -2,8 +2,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import utcnow
-from app.core.exceptions import EventCodeAlreadyExistsError, EventNotFoundError
+from app.core.exceptions import (
+    EventCodeAlreadyExistsError,
+    EventHasBookingsError,
+    EventNotFoundError,
+)
 from app.models.event import Event, EventCategory
+from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import EventRepository
 from app.schemas.event import EventCreate, EventSearchParams, EventUpdate
 
@@ -15,6 +20,7 @@ class EventService:
         """Create an event service for the given session."""
         self.session = session
         self.event_repository = EventRepository(session)
+        self.booking_repository = BookingRepository(session)
 
     def create(self, event_data: EventCreate) -> Event:
         """Create and commit a uniquely coded event."""
@@ -92,6 +98,22 @@ class EventService:
 
     def delete(self, event_id: int) -> None:
         """Delete an event and commit the transaction."""
-        event = self.get(event_id)
+        event = self.event_repository.get_for_update(event_id)
+        if event is None:
+            raise EventNotFoundError("Event not found.")
+        if self.booking_repository.exists_for_event(event_id):
+            raise EventHasBookingsError(
+                "Cannot delete an event that has bookings."
+            )
         self.event_repository.delete(event)
         self.session.commit()
+
+    def add_seats(self, event_id: int, seats: int) -> Event:
+        """Add seats to an event and commit the capacity change."""
+        event = self.event_repository.get_for_update(event_id)
+        if event is None:
+            raise EventNotFoundError("Event not found.")
+        event.seats_available += seats
+        self.session.commit()
+        self.session.refresh(event)
+        return event

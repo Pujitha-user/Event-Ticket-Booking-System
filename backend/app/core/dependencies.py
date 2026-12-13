@@ -9,6 +9,7 @@ from app.core.security import InvalidTokenError, decode_access_token
 from app.models.user import User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.booking_service import BookingService
 from app.services.event_service import EventService
 
 
@@ -28,6 +29,11 @@ def get_auth_service(session: _DatabaseSession) -> AuthService:
 def get_event_service(session: _DatabaseSession) -> EventService:
     """Provide an event service for the request session."""
     return EventService(session)
+
+
+def get_booking_service(session: _DatabaseSession) -> BookingService:
+    """Provide a booking service for the request session."""
+    return BookingService(session)
 
 
 def _unauthorized() -> HTTPException:
